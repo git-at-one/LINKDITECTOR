@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Google Drive Direct Download Link Generator</title>
+<meta name="description" content="Instantly convert your Google Drive sharing links into permanent, direct download links. Free, fast, and easy to use. Supports bulk conversion and QR codes.">
+    
+    <!-- QR Code Library (still needed) -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+
+    <style>
+        /* =========================
+           🎯 DESIGN SYSTEM
+        ========================= */
+        :root {
+          /* Light Theme */
+          --bg: #f7f7f8;
+          --card-bg: #ffffff;
+          --text-primary: #1a1a1a;
+          --text-secondary: #5c5c5c;
+          --primary-accent: #007aff;
+          --border-color: #e5e5e5;
+          --input-bg: #f0f0f0;
+
+          /* Shadows */
+          --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+          --shadow-md: 0 4px 10px rgba(0, 0, 0, 0.06);
+          --shadow-focus: 0 0 0 3px rgba(0, 122, 255, 0.2);
+
+          /* Sizing & Transitions */
+          --radius: 12px;
+          --transition: 0.2s ease-out;
+        }
+
+        html[data-theme='dark'] {
+          /* Dark Theme */
+          --bg: #121212;
+          --card-bg: #1e1e1e;
+          --text-primary: #f0f0f0;
+          --text-secondary: #a0a0a0;
+          --primary-accent: #0a84ff;
+          --border-color: #333333;
+          --input-bg: #2c2c2c;
+        }
+
+        /* =========================
+           🔧 RESET + BASE
+        ========================= */
+        *, *::before, *::after {
+          box-sizing: border-box;
+          -webkit-tap-highlight-color: transparent;
+        }
+
+        html {
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Helvetica Neue", Arial, sans-serif;
+          -webkit-font-smoothing: antialiased;
+          -moz-osx-font-smoothing: grayscale;
+        }
+
+        body {
+          margin: 0;
+          background-color: var(--bg);
+          color: var(--text-primary);
+          transition: background-color var(--transition), color var(--transition);
+          min-height: 100vh;
+        }
+
+        h1, h2, button, label { user-select: none; }
+
+        /* =========================
+           📐 LAYOUT & COMPONENTS
+        ========================= */
+        .container {
+          max-width: 1200px;
+          margin: 0 auto;
+          padding: 1.5rem 1rem;
+          display: grid;
+          gap: 2rem;
+        }
+
+        @media (min-width: 800px) {
+          .container {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            padding: 2rem;
+          }
+          .input-section { grid-column: 1 / 2; }
+          .results { grid-column: 2 / 3; grid-row: 1 / 3; }
+        }
+
+        .header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 1rem 1.5rem;
+          border-bottom: 1px solid var(--border-color);
+          background-color: var(--card-bg);
+          position: sticky;
+          top: 0;
+          z-index: 10;
+        }
+
+        h1, h2, h3 { margin: 0; font-weight: 600; }
+        h2 { font-size: 1rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+
+        .input-section, .results { display: flex; flex-direction: column; gap: 1rem; }
+        label { font-weight: 500; font-size: 0.9rem; }
+
+        textarea#inputLinks {
+  width: 100%;
+  padding: 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-color);
+  background-color: var(--card-bg);
+  font-size: 1rem;
+  line-height: 1.5;
+  box-shadow: var(--shadow-sm);
+  transition: all var(--transition);
+  resize: vertical;
+  color: var(--text-primary); /* Add this line */
+}
+
+        textarea#inputLinks:focus { outline: none; border-color: var(--primary-accent); box-shadow: var(--shadow-focus); }
+
+        /* --- Buttons & Icons --- */
+        .svg-icon {
+            width: 1.1em;
+            height: 1.1em;
+            stroke-width: 2.5;
+        }
+        button {
+          border: none;
+          border-radius: var(--radius);
+          padding: 12px 18px;
+          font-size: 1rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all var(--transition);
+          outline: none;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
+        }
+        button#generateBtn { background-color: var(--primary-accent); color: white; box-shadow: var(--shadow-md); }
+        button#generateBtn:hover { filter: brightness(1.1); transform: translateY(-2px); }
+        button#generateBtn:active { transform: translateY(0) scale(0.98); filter: brightness(1.0); }
+        
+        .button-secondary {
+          background-color: var(--input-bg);
+          color: var(--text-primary);
+          font-size: 0.875rem;
+          padding: 8px 12px;
+          font-weight: 500;
+          border: 1px solid var(--border-color);
+        }
+        .button-secondary:hover { background-color: var(--border-color); }
+
+        .header-title { display: flex; align-items: center; gap: 0.5rem; font-size: 1.25rem; }
+        .header-actions { display: flex; align-items: center; gap: 0.5rem; }
+        .icon-button {
+          background: none;
+          border: none;
+          padding: 0.5rem;
+          border-radius: 50%;
+          cursor: pointer;
+          color: var(--text-secondary);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transition: all var(--transition);
+        }
+        .icon-button:hover { background-color: var(--input-bg); color: var(--text-primary); }
+
+        /* --- Cards --- */
+        .section-header { display: flex; justify-content: space-between; align-items: center; }
+        ol { list-style: none; padding-left: 0; margin: 0; display: flex; flex-direction: column; gap: 1rem; }
+        li.card {
+          background-color: var(--card-bg);
+          border-radius: var(--radius);
+          border: 1px solid var(--border-color);
+          padding: 1rem;
+          box-shadow: var(--shadow-sm);
+          transition: all var(--transition);
+          opacity: 0;
+          transform: translateY(10px);
+          animation: cardFadeIn 0.4s ease forwards;
+          display: flex;
+          flex-direction: column;
+          gap: 0.75rem;
+        }
+        @keyframes cardFadeIn { to { opacity: 1; transform: translateY(0); } }
+        li.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+
+        .link-pair { display: flex; flex-direction: column; gap: 0.25rem; }
+        .link-label { font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+        .link { font-size: 0.875rem; word-break: break-all; line-height: 1.4; margin: 0; }
+        .original-link { color: var(--text-secondary); font-style: italic; }
+        .direct-link { color: var(--text-primary); font-weight: 500; }
+        .actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+        .actions button { background-color: var(--input-bg); color: var(--text-primary); font-size: 0.875rem; padding: 8px 12px; font-weight: 500; }
+        .actions button:hover { background-color: var(--border-color); }
+
+        /* --- Modal & Toast --- */
+        .modal { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background-color: rgba(0, 0, 0, 0.5); backdrop-filter: blur(8px); z-index: 100; animation: fadeIn 0.2s ease; }
+        .modal-content { background-color: var(--card-bg); padding: 1.5rem; border-radius: var(--radius); box-shadow: var(--shadow-md); animation: scaleIn 0.25s ease-out; width: 90%; max-width: 600px; display: flex; flex-direction: column; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 1.5rem; }
+        .modal-header h3 { font-size: 1.25rem; }
+        .close-button { background: none; border: none; font-size: 1.75rem; line-height: 1; padding: 0; color: var(--text-secondary); cursor: pointer; }
+        .close-button:hover { color: var(--text-primary); }
+        #qrCode { border: 8px solid var(--card-bg); margin: 0 auto; }
+        #historyModal .modal-content { max-height: 80vh; }
+        #historyContainer { overflow-y: auto; padding-right: 0.5rem; }
+        .empty-state { text-align: center; color: var(--text-secondary); padding: 2rem 0; }
+        .toast { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%); padding: 10px 20px; background-color: #282828; color: white; border-radius: 99px; font-size: 0.9rem; font-weight: 500; box-shadow: var(--shadow-md); z-index: 200; display: flex; align-items: center; gap: 0.5rem; animation: toastIn 0.3s ease, toastOut 0.3s 2.5s ease forwards; }
+        
+        /* Add this CSS for the new footer */
+.footer-legal {
+  text-align: center;
+  padding: 2rem 1rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+.footer-legal a {
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: color var(--transition);
+}
+.footer-legal a:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+.footer-legal span {
+  margin: 0 0.5rem;
+}
+
+
+        /* --- Utility & Animations --- */
+        .hidden { display: none !important; }
+        .error, .error-line { color: #ff3b30; font-size: 0.875rem; margin: 0; font-weight: 500; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes scaleIn { from { transform: scale(0.95); } to { transform: scale(1); } }
+        @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+        @keyframes toastOut { to { opacity: 0; transform: translate(-50%, 10px); } }
+        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+    </style>
+</head>
+<body>
+
+<!-- SVG Icon Definitions -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+    <symbol id="icon-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></symbol>
+    <symbol id="icon-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v5h5"></path><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"></path></symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></symbol>
+    <symbol id="icon-arrow-down-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 8 17 17 8 17"></polyline><line x1="7" y1="7" x2="17" y2="17"></line></symbol>
+    <symbol id="icon-copy-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="m9 12 2 2 4-4"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></symbol>
+    <symbol id="icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></symbol>
+    <symbol id="icon-qr-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><line x1="14" y1="14" x2="14" y2="21"></line><line x1="21" y1="14" x2="21" y2="21"></line><line x1="14" y1="14" x2="21" y2="14"></line></symbol>
+    <symbol id="icon-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></symbol>
+</svg>
+
+<!-- Header -->
+<header class="header">
+    <h1 class="header-title">
+        <svg class="svg-icon"><use href="#icon-zap"></use></svg>
+        <span>Google Drive Link Director</span>
+    </h1>
+    <div class="header-actions">
+        <button id="historyBtn" class="icon-button" aria-label="View History">
+            <svg class="svg-icon"><use href="#icon-history"></use></svg>
+        </button>
+        <button id="themeToggle" class="icon-button" aria-label="Toggle theme">
+            <svg class="svg-icon"><use href="#icon-moon"></use></svg>
+        </button>
+    </div>
+</header>
+
+<!-- Main Content -->
+<main class="container">
+    <section class="input-section">
+        <label for="inputLinks">Paste Google Drive Sharing Links</label>
+        <textarea id="inputLinks" rows="6" placeholder="Paste one or more Google Drive links, each on a new line..."></textarea>
+        <button id="generateBtn">
+            <svg class="svg-icon"><use href="#icon-arrow-down-right"></use></svg>
+            <span>Generate Links</span>
+        </button>
+        <p id="errorMsg" class="error" role="alert"></p>
+    </section>
+
+    <section id="resultsSection" class="results hidden" aria-live="polite">
+        <div class="section-header">
+            <h2>Results</h2>
+            <button id="copyAllBtn" class="button-secondary">
+                <svg class="svg-icon"><use href="#icon-copy-check"></use></svg>
+                <span>Copy All</span>
+            </button>
+        </div>
+        <ol id="resultsContainer"></ol>
+    </section>
+</main>
+
+<!-- ADD THIS FOOTER SECTION -->
+<footer class="footer-legal">
+      <a id="contactLink" href="">Contact Developer</a>
+    <span>&bull;</span>
+    <a href="privacy.html" target="_blank">Privacy Policy</a>
+    <span>&bull;</span>
+    <a href="terms.html" target="_blank">Terms & Conditions</a>
+</footer>
+
+
+
+<!-- History Modal -->
+<div id="historyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="history-title">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="history-title">Recent History</h3>
+            <button id="closeHistoryModal" class="close-button" aria-label="Close History Modal">&times;</button>
+        </div>
+        <ol id="historyContainer"></ol>
+    </div>
+</div>
+
+<!-- QR Code Modal -->
+<div id="qrModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="qr-title">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="qr-title">Direct Link QR Code</h3>
+            <button id="closeModal" class="close-button" aria-label="Close QR Code Modal">&times;</button>
+        </div>
+        <div id="qrCode"></div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const APP_VERSION = "1.0.0";
+        const state = { results: [], history: [], theme: 'light' };
+        const el = {
+            input: document.getElementById("inputLinks"),
+            generateBtn: document.getElementById("generateBtn"),
+            resultsSection: document.getElementById("resultsSection"),
+            resultsContainer: document.getElementById("resultsContainer"),
+            errorMsg: document.getElementById("errorMsg"),
+            themeToggle: document.getElementById("themeToggle"),
+            copyAllBtn: document.getElementById("copyAllBtn"),
+            qrModal: document.getElementById("qrModal"),
+            qrCode: document.getElementById("qrCode"),
+            closeModal: document.getElementById("closeModal"),
+            historyBtn: document.getElementById("historyBtn"),
+            historyModal: document.getElementById("historyModal"),
+            historyContainer: document.getElementById("historyContainer"),
+            closeHistoryModal: document.getElementById("closeHistoryModal"),
+            body: document.body,
+            html: document.documentElement,
+            contactLink: document.getElementById("contactLink") 
+        };
+
+        const FILE_ID_REGEX = /(?:\/file\/d\/|id=)([a-zA-Z0-9_-]{28,})/;
+        const FOLDER_REGEX = /\/drive\/folders\//;
+        const MAX_HISTORY = 15;
+
+        function init() {
+            loadTheme();
+            loadHistory();
+            bindEvents();
+            buildDynamicContactLink();
+        }
+
+        function bindEvents() {
+            el.generateBtn.addEventListener("click", handleGenerate);
+            el.themeToggle.addEventListener("click", toggleTheme);
+            el.copyAllBtn.addEventListener("click", handleCopyAll);
+            el.closeModal.addEventListener("click", closeQRModal);
+            el.qrModal.addEventListener("click", (e) => { if (e.target === el.qrModal) closeQRModal(); });
+            el.historyBtn.addEventListener("click", openHistoryModal);
+            el.closeHistoryModal.addEventListener("click", closeHistoryModal);
+            el.historyModal.addEventListener("click", (e) => { if (e.target === el.historyModal) closeHistoryModal(); });
+            el.resultsContainer.addEventListener("click", handleResultAction);
+        }
+
+        function handleGenerate() {
+            const rawInput = el.input.value.trim();
+            if (!rawInput) { showError("Please Paste At Least One Link."); return; }
+            clearError();
+            const uniqueLinks = [...new Set(rawInput.split('\n').map(link => link.trim()).filter(Boolean))];
+            state.results = uniqueLinks.map(processLink);
+            state.results.forEach(result => { if (!result.error) addToHistory(result); });
+            renderResults();
+        }
+
+        function processLink(originalLink) {
+            if (FOLDER_REGEX.test(originalLink)) return { original: originalLink, error: "Folders cannot be converted." };
+            const match = originalLink.match(FILE_ID_REGEX);
+            if (!match || !match[1]) return { original: originalLink, error: "Invalid Google Drive file link." };
+            const fileId = match[1];
+            const directLink = `https://drive.google.com/uc?export=download&id=${fileId}`;
+            return { original: originalLink, direct: directLink };
+        }
+
+        function handleResultAction(e) {
+            const button = e.target.closest('button[data-action]');
+            if (!button) return;
+            const action = button.dataset.action;
+            const resultIndex = button.closest('li[data-index]').dataset.index;
+            const result = state.results[resultIndex];
+            if (action === 'copy') copyToClipboard(result.direct, 'Direct link copied!');
+            else if (action === 'qr') showQRModal(result.direct);
+        }
+
+        function handleCopyAll() {
+            const allDirectLinks = state.results.filter(res => !res.error).map(res => res.direct).join('\n');
+            if (allDirectLinks) {
+                const count = state.results.filter(r => !r.error).length;
+                copyToClipboard(allDirectLinks, `Copied ${count} link${count > 1 ? 's' : ''}!`);
+            } else {
+                showToast("No valid links to copy.");
+            }
+        }
+
+        function renderResults() {
+            if (state.results.length === 0) { el.resultsSection.classList.add('hidden'); return; }
+            el.resultsContainer.innerHTML = '';
+            const fragment = document.createDocumentFragment();
+            state.results.forEach((result, index) => {
+                const li = document.createElement('li');
+                li.className = 'card';
+                li.dataset.index = index;
+                if (result.error) {
+                    li.innerHTML = `
+                        <div class="link-pair">
+                            <span class="link-label">Original</span>
+                            <p class="link original-link">${truncate(result.original)}</p>
+                        </div>
+                        <p class="error-line">${result.error}</p>`;
+                } else {
+                    li.innerHTML = `
+                        <div class="link-pair">
+                            <span class="link-label">Original</span>
+                            <p class="link original-link">${truncate(result.original)}</p>
+                        </div>
+                        <div class="link-pair">
+                            <span class="link-label">Direct</span>
+                            <p class="link direct-link">${result.direct}</p>
+                        </div>
+                        <div class="actions">
+                            <button data-action="copy"><svg class="svg-icon"><use href="#icon-copy"></use></svg><span>Copy</span></button>
+                            <button data-action="qr"><svg class="svg-icon"><use href="#icon-qr-code"></use></svg><span>QR Code</span></button>
+                        </div>`;
+                }
+                fragment.appendChild(li);
+            });
+            el.resultsContainer.appendChild(fragment);
+            el.resultsSection.classList.remove('hidden');
+        }
+
+        function renderHistory() {
+            if (state.history.length === 0) { el.historyContainer.innerHTML = '<p class="empty-state">Your recent conversions will appear here.</p>'; return; }
+            el.historyContainer.innerHTML = '';
+            const fragment = document.createDocumentFragment();
+            state.history.forEach(item => {
+                const li = document.createElement('li');
+                li.className = 'card history-card';
+                li.innerHTML = `
+                    <div class="link-pair">
+                        <span class="link-label">Original</span>
+                        <p class="link original-link">${truncate(item.original)}</p>
+                    </div>
+                    <div class="link-pair">
+                        <span class="link-label">Direct</span>
+                        <p class="link direct-link">${item.direct}</p>
+                    </div>`;
+                fragment.appendChild(li);
+            });
+            el.historyContainer.appendChild(fragment);
+        }
+
+        function addToHistory(newItem) {
+            state.history = state.history.filter(item => item.direct !== newItem.direct);
+            state.history.unshift(newItem);
+            if (state.history.length > MAX_HISTORY) state.history.pop();
+            saveHistory();
+        }
+
+        function saveHistory() { localStorage.setItem('driveLinksHistory', JSON.stringify(state.history)); }
+        function loadHistory() {
+            const storedHistory = localStorage.getItem('driveLinksHistory');
+            if (storedHistory) state.history = JSON.parse(storedHistory);
+        }
+
+        function openHistoryModal() { renderHistory(); el.historyModal.classList.remove('hidden'); }
+        function closeHistoryModal() { el.historyModal.classList.add('hidden'); }
+
+        function loadTheme() {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            state.theme = savedTheme;
+            el.html.setAttribute('data-theme', state.theme);
+            const themeIcon = el.themeToggle.querySelector('use');
+            themeIcon.setAttribute('href', state.theme === 'dark' ? '#icon-sun' : '#icon-moon');
+        }
+
+        function toggleTheme() {
+            state.theme = state.theme === 'light' ? 'dark' : 'light';
+            el.html.setAttribute('data-theme', state.theme);
+            const themeIcon = el.themeToggle.querySelector('use');
+            themeIcon.setAttribute('href', state.theme === 'dark' ? '#icon-sun' : '#icon-moon');
+            localStorage.setItem('theme', state.theme);
+        }
+
+        function showQRModal(link) {
+            el.qrCode.innerHTML = '';
+            new QRCode(el.qrCode, {
+                text: link,
+                width: 200,
+                height: 200,
+                colorDark: el.html.getAttribute('data-theme') === 'dark' ? '#f0f0f0' : '#1a1a1a',
+                colorLight: el.html.getAttribute('data-theme') === 'dark' ? '#1e1e1e' : '#ffffff',
+            });
+            el.qrModal.classList.remove('hidden');
+        }
+
+        function closeQRModal() { el.qrModal.classList.add('hidden'); }
+
+        async function copyToClipboard(text, message) {
+            try {
+                await navigator.clipboard.writeText(text);
+                showToast(message);
+            } catch (err) { showToast('Failed to copy.'); }
+        }
+
+        function showToast(message) {
+            const existingToast = document.querySelector('.toast');
+            if (existingToast) existingToast.remove();
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.innerHTML = `<svg class="svg-icon"><use href="#icon-check-circle"></use></svg><span>${message}</span>`;
+            el.body.appendChild(toast);
+            setTimeout(() => { toast.remove(); }, 3000);
+        }
+
+        function showError(message) { el.errorMsg.textContent = message; }
+        function clearError() { el.errorMsg.textContent = ''; }
+
+        function truncate(text, length = 60) {
+            if (text.length <= length) return text;
+            const start = text.substring(0, length / 2);
+            const end = text.substring(text.length - length / 2);
+            return `${start}...${end}`;
+        }
+        
+        // Replace the old function with this one
+function buildDynamicContactLink() {
+    // 1. Gather Information
+    const browserInfo = navigator.userAgent;
+    const screenResolution = `${window.screen.width}x${window.screen.height}`;
+    
+    // --- IMPROVED TIME GATHERING ---
+    const now = new Date();
+    const localTime = now.toLocaleString(); // e.g., "3/27/2026, 5:30:00 PM"
+    const utcTime = now.toUTCString();      // e.g., "Fri, 27 Mar 2026 12:00:00 GMT"
+
+    // 2. Prepare the email body template
+    const bodyTemplate = `
+Hello,
+
+I'd like to share some feedback or report an issue.
+
+[Please describe your feedback or the issue here. If reporting a bug, please include the link you used.]
+
+
+---
+Debug Info (Please do not edit)
+App Version: ${APP_VERSION}
+Local Time: ${localTime}
+UTC Time: ${utcTime}
+Screen: ${screenResolution}
+Browser: ${browserInfo}
+`;
+
+    // 3. Construct the mailto link
+    const subject = "Feedback for “Link Director”";
+    const mailtoLink = `mailto:your.email@example.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyTemplate)}`;
+
+    // 4. Set the href attribute
+    el.contactLink.href = mailtoLink;
+}
+
+        init();
+    });
+</script>
+
+</body>
+</html>
